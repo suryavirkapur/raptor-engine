@@ -1,0 +1,8 @@
+# Raptor Engine sample event stream
+ADD,1,BUY,100,10
+ADD,2,BUY,101,5
+ADD,3,SELL,103,7
+ADD,4,SELL,101,8
+MODIFY,3,4
+CANCEL,3
+SNAPSHOT
