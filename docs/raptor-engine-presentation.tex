@@ -1,4 +1,4 @@
-\documentclass[aspectratio=169,9pt]{beamer}
+\documentclass[aspectratio=169,8pt]{beamer}
 
 \usepackage[T1]{fontenc}
 \usepackage{xcolor}
@@ -34,9 +34,9 @@
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{footline}[frame number]
 \setbeamertemplate{frametitle}{
-  \vspace*{4pt}
-  \begin{beamercolorbox}[wd=\paperwidth,ht=28pt,dp=4pt]{frametitle}
-    \hspace*{8pt}\textbf{\insertframetitle}
+  \vspace*{2pt}
+  \begin{beamercolorbox}[wd=\paperwidth,ht=22pt,dp=3pt]{frametitle}
+    \hspace*{6pt}\textbf{\insertframetitle}
   \end{beamercolorbox}
 }
 
@@ -119,6 +119,7 @@
 \begin{columns}[T]
 \column{0.55\textwidth}
   \begin{block}{Core Features}
+    \footnotesize
     \begin{itemize}
       \item \textbf{Limit order insertion} with immediate matching
       \item \textbf{Price-time priority} (better price wins; older orders first)
@@ -132,6 +133,7 @@
 
 \column{0.45\textwidth}
   \begin{block}{Tech Stack}
+    \footnotesize
     \begin{itemize}
       \item \textbf{Language:} C++17
       \item \textbf{Build:} CMake 3.16+
@@ -140,8 +142,9 @@
       \item Single-threaded, single header
     \end{itemize}
   \end{block}
-  \vspace{8pt}
+  \vspace{4pt}
   \begin{block}{Matching Rule}
+    \footnotesize
     \begin{itemize}
       \item Buy crosses when: \texttt{buy.price $\geq$ best\_ask}
       \item Sell crosses when: \texttt{sell.price $\leq$ best\_bid}
@@ -189,9 +192,9 @@ struct Trade {
 \end{lstlisting}
 \end{block}
 \end{columns}
-\vspace{8pt}
-\begin{beamercolorbox}[rounded=true,sep=6pt]{block body}
-  \small\color{raptorred!80!raptordark}\textbf{Design Decision:} Prices stored as \texttt{int64\_t} (integer cents/ticks) to avoid floating-point rounding in financial matching.
+  \vspace{4pt}
+\begin{beamercolorbox}[rounded=true,sep=4pt]{block body}
+  \footnotesize\color{raptorred!80!raptordark}\textbf{Design Decision:} Prices stored as \texttt{int64\_t} (integer cents/ticks) to avoid floating-point rounding.
 \end{beamercolorbox}
 \end{frame}
 
@@ -201,19 +204,17 @@ struct Trade {
 \begin{frame}{Order Book: The Three-Container Design}
 \begin{center}
 \begin{tikzpicture}[
-  node distance=12pt,
-  box/.style={draw,rounded corners,fill=raptorblue!8,minimum width=260pt,minimum height=28pt,font=\ttfamily\tiny},
-  label/.style={font=\bfseries\small,text=raptorblue},
+  node distance=8pt,
+  box/.style={draw,rounded corners,fill=raptorblue!8,minimum width=250pt,minimum height=22pt,font=\ttfamily\fontsize{6}{7}\selectfont},
+  label/.style={font=\bfseries\footnotesize,text=raptorblue},
   arrow/.style={->,>=stealth,thick,raptorblue}
 ]
-  \node[label] (bidslab) at (-3.5,0)   {Bids};
-  \node[label] (askslab) at (-3.5,-1.8) {Asks};
-  \node[label] (idxlab)  at (-3.5,-3.6) {Index};
-
-  \node[box] (bids) at (5.5,0)   {\texttt{\color{raptordark}map<Price, list<Order>, greater> \{ 100: [1x10], 99: [2x5, 7x20] \}}};
-  \node[box] (asks) at (5.5,-1.8) {\texttt{\color{raptordark}map<Price, list<Order>, less> \{ 101: [4x8], 103: [3x7] \}}};
-  \node[box] (idx)  at (5.5,-3.6) {\texttt{\color{raptordark}unordered\_map<OrderId, OrderLocation> \{ 1->(B,100,it), 2->(B,99,it) \}}};
-
+  \node[label] (bidslab) at (-3.2,0)   {Bids};
+  \node[label] (askslab) at (-3.2,-1.4) {Asks};
+  \node[label] (idxlab)  at (-3.2,-2.8) {Index};
+  \node[box] (bids) at (5,0)   {\texttt{map<Price, list<Order>, greater> \{ 100: [1x10], 99: [2x5, 7x20] \}}};
+  \node[box] (asks) at (5,-1.4) {\texttt{map<Price, list<Order>, less> \{ 101: [4x8], 103: [3x7] \}}};
+  \node[box] (idx)  at (5,-2.8) {\texttt{unordered\_map<OrderId, OrderLocation> \{ 1->(B,100,it), 2->(B,99,it) \}}};
   \draw[arrow] (bidslab) -- (bids);
   \draw[arrow] (askslab) -- (asks);
   \draw[arrow] (idxlab)  -- (idx);
@@ -221,38 +222,36 @@ struct Trade {
 \end{center}
 
 \begin{block}{Why Three Containers?}
+\footnotesize
 \begin{itemize}
-  \item \texttt{map} gives us \textbf{sorted price levels} — best bid/ask is \texttt{begin()} $\rightarrow$ O(1)
-  \item \texttt{list<Order>} per price level enforces \textbf{FIFO priority} — oldest order fills first
-  \item \texttt{unordered\_map<OrderId, OrderLocation>} stores \textbf{list iterators} — cancel/modify in O(1) without scanning
+  \item \texttt{map} = \textbf{sorted price levels} — best bid/ask is \texttt{begin()} $\rightarrow$ O(1)
+  \item \texttt{list<Order>} per level enforces \textbf{FIFO priority} — oldest fills first
+  \item \texttt{unordered\_map<Id, OrderLocation>} stores \textbf{list iterators} — O(1) cancel/modify
 \end{itemize}
 \end{block}
 \end{frame}
 
 \begin{frame}[fragile]{The OrderLocation Trick}
+\footnotesize
 \begin{block}{Problem}
-How do you cancel an order by ID without scanning every price level? Storing only the price isn't enough — you'd still need to search the list at that level.
+How do you cancel an order by ID without scanning every price level?
 \end{block}
-
 \pause
 \begin{block}{Solution: Store the List Iterator}
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize\color{codefg},numbers=none]
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize\color{codefg},numbers=none]
 struct OrderLocation {
-  Side                side;
-  Price               price;
-  OrderList::iterator iterator;  // points directly into the list
+  Side side;  Price price;
+  OrderList::iterator iterator; // direct pointer
 };
-
-std::unordered_map<OrderId, OrderLocation> order_index_;
+unordered_map<OrderId, OrderLocation> order_index_;
 \end{lstlisting}
 \end{block}
-
 \pause
 \begin{block}{Cancellation in 3 Steps}
 \begin{enumerate}
-  \item \texttt{order\_index\_.find(id)} — O(1) average hash lookup
-  \item \texttt{level.erase(location.iterator)} — O(1) list erase via iterator
-  \item If price level becomes empty, \texttt{map.erase(level)} — O(log P)
+  \item \texttt{order\_index\_.find(id)} — O(1) hash lookup
+  \item \texttt{level.erase(location.iterator)} — O(1) list erase
+  \item If level empty, \texttt{map.erase(level)} — O(log P)
 \end{enumerate}
 \textbf{No scanning. No search. O(1) average.}
 \end{block}
@@ -264,125 +263,92 @@ std::unordered_map<OrderId, OrderLocation> order_index_;
 \begin{frame}[fragile]{Matching Logic: \texttt{match\_buy()} Deconstructed}
 \begin{columns}[T]
 \column{0.52\textwidth}
-\begin{lstlisting}[basicstyle=\ttfamily\scriptsize\color{codefg},numbers=none]
-std::vector<Trade> match_buy(Order& incoming) {
+\begin{lstlisting}[basicstyle=\ttfamily\tiny\color{codefg},numbers=none]
+std::vector<Trade> match_buy(Order& in) {
   std::vector<Trade> trades;
-  while (incoming.quantity > 0
-         && !asks_.empty()) {
-    // 1. Get lowest ask (best offer)
+  while (in.quantity > 0 && !asks_.empty()) {
     auto best_ask = asks_.begin();
     Price ask_price = best_ask->first;
-
-    // 2. Price check: can't cross
-    if (ask_price > incoming.price) break;
-
-    // 3. Get oldest maker at this level
+    if (ask_price > in.price) break;   // can't cross
     auto& maker = best_ask->second.front();
-
-    // 4. Trade at maker's price
-    Quantity qty = std::min(
-      incoming.quantity, maker.quantity);
-    trades.push_back({incoming.id,
-      maker.id, ask_price, qty});
+    Quantity qty = std::min(in.quantity, maker.quantity);
+    trades.push_back({in.id, maker.id, ask_price, qty});
 \end{lstlisting}
-
 \column{0.48\textwidth}
-\begin{lstlisting}[basicstyle=\ttfamily\scriptsize\color{codefg},numbers=none]
-    // 5. Deduct from both sides
-    incoming.quantity -= qty;
+\begin{lstlisting}[basicstyle=\ttfamily\tiny\color{codefg},numbers=none]
+    in.quantity -= qty;
     maker.quantity -= qty;
-
-    // 6. Remove filled maker
     if (maker.quantity == 0) {
       order_index_.erase(maker.id);
       ask_queue.pop_front();
     }
-
-    // 7. Remove empty price level
     if (ask_queue.empty())
       asks_.erase(best_ask);
   }
-  return trades;  // all matched trades
+  return trades;
 }
 \end{lstlisting}
 \end{columns}
-\vspace{8pt}
-\begin{beamercolorbox}[rounded=true,sep=6pt]{block body}
-  \small\color{raptorred!80!raptordark}\textbf{Key Insight:} \texttt{match\_sell()} is the symmetric mirror — iterates \texttt{bids\_.begin()} (highest bid), checks \texttt{bid\_price < incoming.price}.
+\vspace{4pt}
+\begin{beamercolorbox}[rounded=true,sep=4pt]{block body}
+  \footnotesize\color{raptorred!80!raptordark}\textbf{Key Insight:} \texttt{match\_sell()} is the symmetric mirror — iterates \texttt{bids\_.begin()} (highest bid), checks \texttt{bid\_price < incoming.price}.
 \end{beamercolorbox}
 \end{frame}
 
 \begin{frame}{Matching Walkthrough (4 Orders, 1 Trade)}
 \begin{center}
 \begin{tikzpicture}[
-  stepbox/.style={draw,rounded corners,fill=raptorblue!5,text width=180pt,align=left,font=\small},
-  stepnum/.style={circle,fill=raptorblue,text=white,inner sep=0pt,minimum size=22pt,font=\bfseries},
+  stepbox/.style={draw,rounded corners,fill=raptorblue!5,text width=160pt,align=left,font=\footnotesize},
+  stepnum/.style={circle,fill=raptorblue,text=white,inner sep=0pt,minimum size=18pt,font=\bfseries\footnotesize},
   arrow/.style={->,>=stealth,thick,raptoraccent}
 ]
   \node[stepbox] (s1) at (0,0) {
     \textbf{Order 4: SELL 101{\texttimes}8}\\
-    Best bid at 101 (Order 2)\\
+    Best bid=101 (Order 2)\\
     $101 \leq 101$ $\rightarrow$ \textcolor{raptorgreen}{CROSS}
   };
-  \node[stepnum] at (-3,0) {1};
-
-  \node[stepbox] (s2) at (0,-1.8) {
+  \node[stepnum] at (-2.8,0) {1};
+  \node[stepbox] (s2) at (0,-1.5) {
     \textbf{Trade executes}\\
-    Taker=4, Maker=2\\
-    Qty = min(8,5) = 5\\
-    Price = 101 (maker price)
+    Taker=4, Maker=2, Qty=min(8,5)=5\\
+    Price=101 (maker price)
   };
-  \node[stepnum] at (-3,-1.8) {2};
-
-  \node[stepbox] (s3) at (0,-3.6) {
-    \textbf{Order 2 fully filled}\\
-    Remaining taker qty = 3\\
-    Next best bid = 100\\
+  \node[stepnum] at (-2.8,-1.5) {2};
+  \node[stepbox] (s3) at (0,-3.0) {
+    \textbf{Order 2 filled, remainder posted}\\
+    Taker qty=3, next bid=100\\
     $100 \not\leq 101$ $\rightarrow$ STOP
   };
-  \node[stepnum] at (-3,-3.6) {3};
-
-  \node[stepbox] (s4) at (0,-5.4) {
-    \textbf{Remainder posted}\\
-    Order 4: SELL 101{\texttimes}3\\
-    Enters ask side at price 101
-  };
-  \node[stepnum] at (-3,-5.4) {4};
-
+  \node[stepnum] at (-2.8,-3.0) {3};
   \draw[arrow] (s1) -- (s2);
   \draw[arrow] (s2) -- (s3);
-  \draw[arrow] (s3) -- (s4);
 \end{tikzpicture}
 \end{center}
 \end{frame}
 
 \begin{frame}[fragile]{Posting Resting Orders}
-\begin{lstlisting}[basicstyle=\ttfamily\scriptsize\color{codefg}]
+\begin{lstlisting}[basicstyle=\ttfamily\tiny\color{codefg}]
 void OrderBook::post_order(Order order) {
   if (order.side == Side::Buy) {
-    auto& level = bids_[order.price];     // creates level if new
-    level.push_back(order);               // append to FIFO queue
-    auto iterator = std::prev(level.end()); // iterator to inserted element
-    order_index_[order.id] = OrderLocation{
-      order.side, order.price, iterator
-    };
+    auto& level = bids_[order.price];
+    level.push_back(order);
+    auto it = std::prev(level.end());
+    order_index_[order.id] = {order.side, order.price, it};
   } else {
-    // symmetric for asks_
     auto& level = asks_[order.price];
     level.push_back(order);
-    auto iterator = std::prev(level.end());
-    order_index_[order.id] = OrderLocation{
-      order.side, order.price, iterator
-    };
+    auto it = std::prev(level.end());
+    order_index_[order.id] = {order.side, order.price, it};
   }
 }
 \end{lstlisting}
-\vspace{6pt}
+\vspace{4pt}
+\footnotesize
 \begin{itemize}
-  \item \texttt{map::operator[]} creates or retrieves a price level — O(log P)
-  \item \texttt{list::push\_back} appends to FIFO queue — O(1)
-  \item \texttt{std::prev(end())} captures iterator for the index — O(1)
-  \item \textbf{Time priority}: later orders appended to the back, earlier ones at the front fill first
+  \item \texttt{map::operator[]} creates/retrieves price level — O(log P)
+  \item \texttt{list::push\_back} appends FIFO — O(1)
+  \item \texttt{std::prev(end())} captures iterator for index — O(1)
+  \item \textbf{Time priority}: later $\rightarrow$ back; front fills first
 \end{itemize}
 \end{frame}
 
@@ -390,30 +356,29 @@ void OrderBook::post_order(Order order) {
 \section{CSV Replay Engine}
 
 \begin{frame}[fragile]{CSV Command Format}
+\footnotesize
 \begin{block}{Supported Commands}
-\begin{tabular}{@{}llp{180pt}@{}}
+\begin{tabular}{@{}llp{140pt}@{}}
 \toprule
 \textbf{Command} & \textbf{Fields} & \textbf{Description} \\
 \midrule
-\texttt{ADD}    & id,SIDE,price,quantity & Insert a limit order, match immediately \\
-\texttt{CANCEL} & id                     & Cancel resting order by ID \\
-\texttt{MODIFY} & id,new\_quantity       & Modify resting quantity (price change = cancel+add) \\
-\texttt{SNAPSHOT} & —                   & Print current order book state \\
-\texttt{\#}      & comment               & Comment line (ignored) \\
+\texttt{ADD}    & id,SIDE,price,qty & Insert limit order, match immediately \\
+\texttt{CANCEL} & id            & Cancel resting order by ID \\
+\texttt{MODIFY} & id,new\_qty   & Modify resting quantity \\
+\texttt{SNAPSHOT}& —            & Print current order book state \\
+\texttt{\#}      & comment       & Comment line (ignored) \\
 \bottomrule
 \end{tabular}
 \end{block}
-
 \begin{block}{Example CSV Event Stream}
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize\color{codefg},numbers=none]
-# Raptor Engine sample event stream
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize\color{codefg},numbers=none]
 ADD,1,BUY,100,10
 ADD,2,BUY,101,5
 ADD,3,SELL,103,7
-ADD,4,SELL,101,8       <-- crosses! fills 2 at 101, 3 remaining
-MODIFY,3,4              <-- reduce qty of order 3 from 7 to 4
-CANCEL,3                <-- cancel order 3 entirely
-SNAPSHOT                <-- print current book state
+ADD,4,SELL,101,8     <-- crosses! fills 2, 3 remaining
+MODIFY,3,4
+CANCEL,3
+SNAPSHOT
 \end{lstlisting}
 \end{block}
 \end{frame}
@@ -421,33 +386,25 @@ SNAPSHOT                <-- print current book state
 \begin{frame}[fragile]{CSV Parser Implementation}
 \begin{columns}[T]
 \column{0.52\textwidth}
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize\color{codefg},numbers=none]
+\begin{lstlisting}[basicstyle=\ttfamily\tiny\color{codefg},numbers=none]
 void replay_csv(istream& in,
                 OrderBook& book,
                 ostream& out) {
-  string line;
-  size_t lineno = 0;
-
+  string line; size_t lineno = 0;
   while (getline(in, line)) {
-    ++lineno;
-    line = trim(line);
-    if (line.empty()
-        || line[0] == '#')
+    ++lineno; line = trim(line);
+    if (line.empty() || line[0] == '#')
       continue;
-
     auto parts = split_csv_line(line);
     auto& cmd = parts.at(0);
-
     try {
       if (cmd == "ADD") {
-        // parse id, side, price, qty
-        auto trades =
-          book.add_limit_order(order);
+        auto trades = book.add_limit_order(order);
         // output each trade...
       } else if (cmd == "CANCEL") {
-        // cancel by id, output OK/MISS
+        book.cancel_order(id); // OK/MISS
       } else if (cmd == "MODIFY") {
-        // modify quantity, output OK/MISS
+        book.modify_order(id, qty);
       } else if (cmd == "SNAPSHOT") {
         out << book.snapshot();
       }
@@ -461,29 +418,27 @@ void replay_csv(istream& in,
 
 \column{0.48\textwidth}
 \begin{block}{Parser Utilities}
-\begin{lstlisting}[basicstyle=\ttfamily\scriptsize\color{codefg},numbers=none]
+\begin{lstlisting}[basicstyle=\ttfamily\tiny\color{codefg},numbers=none]
 string trim(string value) {
   auto not_space =
     [](unsigned char c) {
       return !isspace(c);
     };
   value.erase(value.begin(),
-    find_if(value.begin(),
-            value.end(), not_space));
+    find_if(value.begin(), value.end(),
+            not_space));
   value.erase(
-    find_if(value.rbegin(),
-            value.rend(), not_space)
-      .base(), value.end());
+    find_if(value.rbegin(), value.rend(),
+            not_space).base(), value.end());
   return value;
 }
 \end{lstlisting}
-\vspace{4pt}
-\begin{lstlisting}[basicstyle=\ttfamily\scriptsize\color{codefg},numbers=none]
-vector<string>
-split_csv_line(const string& line) {
+\vspace{2pt}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny\color{codefg},numbers=none]
+vector<string> split_csv_line(
+    const string& line) {
   vector<string> parts;
-  stringstream ss(line);
-  string part;
+  stringstream ss(line); string part;
   while (getline(ss, part, ','))
     parts.push_back(trim(part));
   return parts;
@@ -497,6 +452,7 @@ split_csv_line(const string& line) {
 \section{Complexity Analysis}
 
 \begin{frame}{Operation Complexity}
+\footnotesize
 \begin{table}
 \centering
 \begin{tabular}{@{}lll@{}}
@@ -507,21 +463,16 @@ Best Bid/Ask & O(1) & \texttt{map::begin()} \\
 Add Order (resting) & O(log P) & \texttt{map::operator[]} \\
 Add Order (crosses) & O(M + log P) & Match + post remainder \\
 Cancel by ID & O(1)$^\ast$ avg & Hash lookup + list erase via iterator \\
-Modify Quantity & O(1)$^\ast$ avg & Hash lookup + dereference iterator \\
+Modify Quantity & O(1)$^\ast$ avg & Hash lookup + deref iterator \\
 Contains & O(1)$^\ast$ avg & Hash lookup \\
 Order Count & O(1) & \texttt{order\_index\_.size()} \\
 Snapshot & O(L $\cdot$ D) & Iterate price levels $\times$ depth \\
 \bottomrule
 \end{tabular}
 \end{table}
-\vspace{6pt}
-\begin{itemize}
-  \item $P$ = number of active price levels
-  \item $M$ = number of filled resting orders during match
-  \item $L$ = number of price levels shown in snapshot
-  \item $D$ = depth limit for snapshot
-  \item $^\ast$ + O(log P) if the last order at a price level is removed
-\end{itemize}
+\vspace{2pt}
+$P$ = active price levels, $M$ = filled orders during match, $L$ = levels in snapshot, $D$ = depth limit\\
+$^\ast$ + O(log P) if last order at a price level is removed
 \end{frame}
 
 % ── BUILD & RUN ──
@@ -529,15 +480,13 @@ Snapshot & O(L $\cdot$ D) & Iterate price levels $\times$ depth \\
 
 \begin{frame}[fragile]{Project Structure \& Build}
 \begin{columns}[T]
-\column{0.38\textwidth}
+\column{0.36\textwidth}
 \begin{block}{Source Tree}
-{\ttfamily\footnotesize
+{\ttfamily\fontsize{7}{8}\selectfont
 raptor-engine/\\
 \ \ include/raptor/\\
-\ \ \ \ types.hpp\\
-\ \ \ \ order.hpp\\
-\ \ \ \ trade.hpp\\
-\ \ \ \ order\_book.hpp\\
+\ \ \ \ types.hpp \quad order.hpp\\
+\ \ \ \ trade.hpp \quad order\_book.hpp\\
 \ \ \ \ csv\_replay.hpp\\
 \ \ src/\\
 \ \ \ \ order\_book.cpp\\
@@ -552,38 +501,27 @@ raptor-engine/\\
 }
 \end{block}
 
-\column{0.62\textwidth}
-\begin{block}{Build Commands (Release Mode)}
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize\color{codefg},numbers=none]
-# Configure
-cmake -S . -B build \\
-  -DCMAKE_BUILD_TYPE=Release
-
-# Build all targets
+\column{0.64\textwidth}
+\begin{block}{Build Commands}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7}{8}\selectfont\color{codefg},numbers=none]
+# Configure & Build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 
-# Run demo (no args)
+# Run demo
 ./build/raptor
 
 # Replay CSV events
 ./build/raptor examples/orders.csv
 ./build/raptor examples/orders_large.csv
 
-# Run tests
-./build/raptor_tests
-
-# Run benchmarks
-./build/raptor_bench
+# Run tests      # Run benchmarks
+./build/raptor_tests   ./build/raptor_bench
 \end{lstlisting}
 \end{block}
-
 \begin{block}{Build Targets}
-\begin{itemize}
-  \item \texttt{raptor\_engine} — static library
-  \item \texttt{raptor} — main executable
-  \item \texttt{raptor\_tests} — test executable
-  \item \texttt{raptor\_bench} — benchmark executable
-\end{itemize}
+\footnotesize
+\texttt{raptor\_engine} (lib) | \texttt{raptor} (exe) | \texttt{raptor\_tests} (test) | \texttt{raptor\_bench} (bench)
 \end{block}
 \end{columns}
 \end{frame}
@@ -592,46 +530,39 @@ cmake --build build -j
 \section{Design Decisions}
 
 \begin{frame}{Why These Choices?}
+\footnotesize
 \begin{columns}[T]
 \column{0.5\textwidth}
 \begin{block}{Why \texttt{map<Price, list>}?}
-\textbf{Not} a flat array or \texttt{vector}:
 \begin{itemize}
-  \item Prices have gaps — \texttt{map} avoids allocating for unused price points
-  \item Sorted by comparator ($\uparrow$ asks, $\downarrow$ bids) = free best price lookup
-  \item \texttt{list} at each level: O(1) insert/pop\_front, iterator stability
+  \item Gaps in prices — \texttt{map} avoids unused allocation
+  \item Sorted = free best price lookup ($\uparrow$ asks, $\downarrow$ bids)
+  \item \texttt{list} at each level: O(1) insert/pop, iterator stability
 \end{itemize}
 \end{block}
-
 \column{0.5\textwidth}
 \begin{block}{Why Iterator Indexing?}
-\textbf{Not} scanning or secondary maps:
 \begin{itemize}
-  \item \texttt{unordered\_map<Id, iter>} — direct pointer into the list
-  \item No need to store price-level key twice
+  \item \texttt{unordered\_map<Id, iter>} — direct list pointer
   \item Cancel = find + erase, no list search
-  \item Modify = dereference iterator, change \texttt{quantity}
+  \item Modify = deref iterator, change \texttt{quantity}
 \end{itemize}
 \end{block}
 \end{columns}
 
-\vspace{12pt}
+\vspace{8pt}
 \begin{columns}[T]
 \column{0.5\textwidth}
 \begin{block}{Why Integer Prices?}
 \begin{itemize}
-  \item \texttt{int64\_t} cents/ticks — no floating-point
-  \item Exact equality comparisons (financial requirement)
-  \item No rounding errors on trade prices
+  \item \texttt{int64\_t} cents — no floating-point
+  \item Exact comparisons (financial requirement)
 \end{itemize}
 \end{block}
-
 \column{0.5\textwidth}
 \begin{block}{Why \texttt{[[nodiscard]]}?}
 \begin{itemize}
-  \item Compiler warns if caller ignores return value
-  \item \texttt{add\_limit\_order} returns trades — you should check them
-  \item \texttt{cancel\_order} returns bool — whether found
+  \item Compiler warns on ignored return values
   \item Prevents silent bugs in production
 \end{itemize}
 \end{block}
@@ -643,63 +574,47 @@ cmake --build build -j
 
 \begin{frame}[fragile]{Built-in Demo: Console Output}
 \begin{columns}[T]
-\column{0.45\textwidth}
-\begin{block}{Demo Code (main.cpp)}
-\begin{lstlisting}[basicstyle=\ttfamily\small\color{codefg},numbers=none]
-book.add_limit_order(
-  {1, Buy, 100, 10, 0});
-book.add_limit_order(
-  {2, Buy, 101, 5, 0});
-book.add_limit_order(
-  {3, Sell, 103, 7, 0});
-book.add_limit_order(
-  {4, Sell, 101, 8, 0});
+\column{0.42\textwidth}
+\begin{block}{Demo Code}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny\color{codefg},numbers=none]
+book.add_limit_order({1,Buy,100,10,0});
+book.add_limit_order({2,Buy,101,5,0});
+book.add_limit_order({3,Sell,103,7,0});
+book.add_limit_order({4,Sell,101,8,0});
 // Order 4 crosses Order 2!
 // Trade: taker=4, maker=2,
 //   qty=5, price=101
 // Remaining: SELL 101x3
 \end{lstlisting}
 \end{block}
-
-\column{0.55\textwidth}
-\begin{block}{Actual Output}
-\begin{lstlisting}[basicstyle=\ttfamily\small\color{codefg},numbers=none]
+\column{0.58\textwidth}
+\begin{block}{Output}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny\color{codefg},numbers=none]
 $ ./build/raptor
 Raptor Engine demo
 
 TRADE taker=4 maker=2 qty=5 price=101
 
---- Raptor Engine Order Book ---
-ASKS
-Price   Quantity   Orders
-101     3          1
-103     7          1
-
-BIDS
-Price   Quantity   Orders
-100     10         1
+--- Order Book ---
+ASKS           BIDS
+Price Qty Ord  Price Qty Ord
+101   3   1    100   10  1
+103   7   1
 \end{lstlisting}
 \end{block}
 \end{columns}
-\vspace{8pt}
+\vspace{2pt}
 \begin{center}
 \begin{tikzpicture}[
-  order/.style={draw,rounded corners,minimum width=60pt,minimum height=18pt,font=\ttfamily\tiny,align=center},
-  bid/.style={order,fill=raptorgreen!15},
-  ask/.style={order,fill=raptorred!15},
-  trade/.style={order,fill=raptoraccent!25},
-  arrow/.style={->,>=stealth,thick}
+  order/.style={draw,rounded corners,minimum width=55pt,minimum height=14pt,font=\ttfamily\fontsize{5}{6}\selectfont,align=center},
+  bid/.style={order,fill=raptorgreen!15}, ask/.style={order,fill=raptorred!15},
+  trade/.style={order,fill=raptoraccent!25}, arrow/.style={->,>=stealth,thick}
 ]
-  \node[bid] (o1) at (0,0)    {Bid 100{\texttimes}10};
-  \node[bid] (o2) at (2.5,0)   {Bid 101{\texttimes}5};
-  \node[ask] (o3) at (5,0)     {Ask 103{\texttimes}7};
-  \node[ask] (o4) at (7.5,0)   {Ask 101{\texttimes}8};
-
-  \node[trade] (t1) at (5,-1.5) {TRADE: 4{\textleftarrow}2, 5@101};
-  \node[ask] (o4r) at (7.5,-1.5) {Remaining\\Ask 101{\texttimes}3};
-
-  \draw[arrow,raptorred] (o4) -- (t1);
-  \draw[arrow,raptorred] (o2) -- (t1);
+  \node[bid] (o1) at (0,0)   {Bid 100x10}; \node[bid] (o2) at (2.2,0) {Bid 101x5};
+  \node[ask] (o3) at (4.4,0) {Ask 103x7}; \node[ask] (o4) at (6.6,0) {Ask 101x8};
+  \node[trade] (t1) at (4.4,-1.2) {TRADE: 4<-2, 5@101};
+  \node[ask] (o4r) at (6.6,-1.2) {Ask 101x3};
+  \draw[arrow,raptorred] (o4) -- (t1); \draw[arrow,raptorred] (o2) -- (t1);
   \draw[arrow,dashed,raptoraccent] (t1) -- (o4r);
 \end{tikzpicture}
 \end{center}
@@ -709,31 +624,24 @@ Price   Quantity   Orders
 \section{Benchmarks}
 
 \begin{frame}{Synthetic Throughput Benchmark}
+\footnotesize
 \begin{block}{Benchmark Design}
 \begin{itemize}
   \item \textbf{Add:} 1,000,000 resting buy orders at random prices [9900–10000]
-  \item \textbf{Cancel:} 500,000 cancellations by ID (first half of added orders)
+  \item \textbf{Cancel:} 500,000 cancellations by ID (first half of added)
   \item \textbf{Cross:} 100,000 aggressive sell orders at price 1 (crosses everything)
-  \item Reports wall-clock milliseconds per phase + final resting count + total trades
+  \item Wall-clock ms per phase + final resting count + total trades
 \end{itemize}
 \end{block}
-
 \begin{block}{Complexity Verification}
 \begin{itemize}
-  \item Add phase: O(N $\cdot$ log P) — dominated by \texttt{map::insert}
-  \item Cancel phase: O(N $\cdot$ 1) average — iterator-based deletion
-  \item Cross phase: O(M) per aggressive order — worst case clears the book
+  \item Add: O(N $\cdot$ log P) — \texttt{map::insert}
+  \item Cancel: O(N $\cdot$ 1) average — iterator-based deletion
+  \item Cross: O(M) per aggressive order — worst-case clears book
 \end{itemize}
 \end{block}
-
 \begin{block}{CSV Replay: Large Event Stream}
-The \texttt{orders\_large.csv} file contains 168 events including:
-\begin{itemize}
-  \item Resting bids at prices 90–100, asks at 102–112 with varying quantities
-  \item Aggressive crosses probing both sides
-  \item Constrained cancels (30 picks) and modifies (15 picks) on active orders
-  \item Final SNAPSHOT showing residual book depth
-\end{itemize}
+\texttt{orders\_large.csv} contains 168 events: resting bids (90–100) and asks (102–112), aggressive crosses, cancels (30), modifies (15), final SNAPSHOT.
 \end{block}
 \end{frame}
 
@@ -742,24 +650,18 @@ The \texttt{orders\_large.csv} file contains 168 events including:
 
 \begin{frame}{Summary}
 \begin{center}
-\vspace{6pt}
 \begin{tikzpicture}[
-  node distance=20pt,
-  feat/.style={draw,rounded corners,fill=raptorblue!8,text width=280pt,align=left,font=\small}
+  node distance=14pt,
+  feat/.style={draw,rounded corners,fill=raptorblue!8,text width=260pt,align=left,font=\footnotesize}
 ]
-  \node[feat] (f1) {\textbf{Price-Time Priority}\\
-    Better price wins. Same price $\rightarrow$ FIFO by arrival time.};
-  \node[feat,below=of f1] (f2) {\textbf{O(1) Average Cancellation}\\
-    \texttt{unordered\_map<Id, list::iterator>} — direct pointer into the book.};
-  \node[feat,below=of f2] (f3) {\textbf{Zero Dependencies}\\
-    Pure C++17 standard library. No Boost. No Abseil. No protobuf.};
-  \node[feat,below=of f3] (f4) {\textbf{CSV Event Replay}\\
-    ADD / CANCEL / MODIFY / SNAPSHOT — test strategies from files.};
-  \node[feat,below=of f4] (f5) {\textbf{Synthetic Benchmarks}\\
-    1M orders, 500K cancels, 100K crosses — measure real throughput.};
+  \node[feat] (f1) {\textbf{Price-Time Priority}\quad Better price wins. Same price $\rightarrow$ FIFO.};
+  \node[feat,below=of f1] (f2) {\textbf{O(1) Cancel}\quad \texttt{unordered\_map<Id, list::iterator>} — direct book pointer.};
+  \node[feat,below=of f2] (f3) {\textbf{Zero Deps}\quad Pure C++17 stdlib. No Boost. No protobuf.};
+  \node[feat,below=of f3] (f4) {\textbf{CSV Replay}\quad ADD / CANCEL / MODIFY / SNAPSHOT from files.};
+  \node[feat,below=of f4] (f5) {\textbf{Benchmarks}\quad 1M orders, 500K cancels, 100K crosses — real throughput.};
 \end{tikzpicture}
-\vspace{12pt}
-{\Large\color{raptorblue}\url{https://github.com/suryavirkapur/raptor-engine}}
+\vspace{8pt}
+{\large\color{raptorblue}\url{https://github.com/suryavirkapur/raptor-engine}}
 \end{center}
 \end{frame}
 
