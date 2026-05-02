@@ -10,3 +10,10 @@ cmake-build-*/
 *.exe
 .DS_Store
 compile_commands.json
+*.aux
+*.log
+*.out
+*.toc
+*.nav
+*.snm
+*.vrb
