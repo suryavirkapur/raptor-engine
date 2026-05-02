@@ -12,6 +12,6 @@ namespace raptor {
 //   ADD,id,SELL,price,quantity
 //   CANCEL,id
 //   MODIFY,id,new_quantity
-void replay_csv(std::istream& input, OrderBook& book, std::ostream& output);
+void replay_csv(std::istream &input, OrderBook &book, std::ostream &output);
 
 } // namespace raptor
