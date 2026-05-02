@@ -7,11 +7,14 @@
 
 namespace raptor {
 
+using std::istream;
+using std::ostream;
+
 // Replays a tiny CSV command format:
 //   ADD,id,BUY,price,quantity
 //   ADD,id,SELL,price,quantity
 //   CANCEL,id
 //   MODIFY,id,new_quantity
-void replay_csv(std::istream &input, OrderBook &book, std::ostream &output);
+void replay_csv(istream &input, OrderBook &book, ostream &output);
 
 } // namespace raptor

@@ -5,21 +5,31 @@
 
 namespace raptor {
 
-void OrderBook::reserve(std::size_t n) { order_index_.reserve(n); }
+using std::invalid_argument;
+using std::min;
+using std::nullopt;
+using std::optional;
+using std::ostringstream;
+using std::prev;
+using std::size_t;
+using std::string;
+using std::to_string;
+using std::vector;
 
-std::vector<Trade> OrderBook::add_limit_order(Order order) {
+void OrderBook::reserve(size_t n) { order_index_.reserve(n); }
+
+vector<Trade> OrderBook::add_limit_order(Order order) {
   if (order.id == 0) {
-    throw std::invalid_argument("order id must be non-zero");
+    throw invalid_argument("order id must be non-zero");
   }
   if (order.quantity <= 0) {
-    throw std::invalid_argument("order quantity must be positive");
+    throw invalid_argument("order quantity must be positive");
   }
   if (order.price <= 0) {
-    throw std::invalid_argument("order price must be positive");
+    throw invalid_argument("order price must be positive");
   }
   if (order_index_.find(order.id) != order_index_.end()) {
-    throw std::invalid_argument("duplicate order id: " +
-                                std::to_string(order.id));
+    throw invalid_argument("duplicate order id: " + to_string(order.id));
   }
 
   if (order.timestamp == 0) {
@@ -80,33 +90,33 @@ bool OrderBook::modify_order(OrderId order_id, Quantity new_quantity) {
   return true;
 }
 
-std::optional<Price> OrderBook::best_bid() const {
+optional<Price> OrderBook::best_bid() const {
   if (bids_.empty()) {
-    return std::nullopt;
+    return nullopt;
   }
   return bids_.begin()->first;
 }
 
-std::optional<Price> OrderBook::best_ask() const {
+optional<Price> OrderBook::best_ask() const {
   if (asks_.empty()) {
-    return std::nullopt;
+    return nullopt;
   }
   return asks_.begin()->first;
 }
 
-std::size_t OrderBook::order_count() const { return order_index_.size(); }
+size_t OrderBook::order_count() const { return order_index_.size(); }
 
 bool OrderBook::contains(OrderId order_id) const {
   return order_index_.find(order_id) != order_index_.end();
 }
 
-std::string OrderBook::snapshot(std::size_t depth) const {
-  std::ostringstream out;
+string OrderBook::snapshot(size_t depth) const {
+  ostringstream out;
   out << "--- Raptor Engine Order Book ---\n";
   out << "ASKS\n";
   out << "Price\tQuantity\tOrders\n";
 
-  std::size_t shown = 0;
+  size_t shown = 0;
   for (const auto &[price, orders] : asks_) {
     if (shown++ >= depth) {
       break;
@@ -135,8 +145,8 @@ std::string OrderBook::snapshot(std::size_t depth) const {
   return out.str();
 }
 
-std::vector<Trade> OrderBook::match_buy(Order &incoming) {
-  std::vector<Trade> trades;
+vector<Trade> OrderBook::match_buy(Order &incoming) {
+  vector<Trade> trades;
 
   while (incoming.quantity > 0 && !asks_.empty()) {
     auto best_ask_it = asks_.begin();
@@ -147,8 +157,7 @@ std::vector<Trade> OrderBook::match_buy(Order &incoming) {
 
     auto &ask_queue = best_ask_it->second;
     auto &maker = ask_queue.front();
-    const Quantity traded_quantity =
-        std::min(incoming.quantity, maker.quantity);
+    const Quantity traded_quantity = min(incoming.quantity, maker.quantity);
 
     trades.push_back(Trade{incoming.id, maker.id, ask_price, traded_quantity});
 
@@ -168,8 +177,8 @@ std::vector<Trade> OrderBook::match_buy(Order &incoming) {
   return trades;
 }
 
-std::vector<Trade> OrderBook::match_sell(Order &incoming) {
-  std::vector<Trade> trades;
+vector<Trade> OrderBook::match_sell(Order &incoming) {
+  vector<Trade> trades;
 
   while (incoming.quantity > 0 && !bids_.empty()) {
     auto best_bid_it = bids_.begin();
@@ -180,8 +189,7 @@ std::vector<Trade> OrderBook::match_sell(Order &incoming) {
 
     auto &bid_queue = best_bid_it->second;
     auto &maker = bid_queue.front();
-    const Quantity traded_quantity =
-        std::min(incoming.quantity, maker.quantity);
+    const Quantity traded_quantity = min(incoming.quantity, maker.quantity);
 
     trades.push_back(Trade{incoming.id, maker.id, bid_price, traded_quantity});
 
@@ -205,12 +213,12 @@ void OrderBook::post_order(Order order) {
   if (order.side == Side::Buy) {
     auto &level = bids_[order.price];
     level.push_back(order);
-    auto iterator = std::prev(level.end());
+    auto iterator = prev(level.end());
     order_index_[order.id] = OrderLocation{order.side, order.price, iterator};
   } else {
     auto &level = asks_[order.price];
     level.push_back(order);
-    auto iterator = std::prev(level.end());
+    auto iterator = prev(level.end());
     order_index_[order.id] = OrderLocation{order.side, order.price, iterator};
   }
 }

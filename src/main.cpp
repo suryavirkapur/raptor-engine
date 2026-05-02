@@ -4,30 +4,34 @@
 #include <fstream>
 #include <iostream>
 
+using std::cerr;
+using std::cout;
+using std::ifstream;
+using std::vector;
+
 int main(int argc, char **argv) {
   using namespace raptor;
 
   OrderBook book;
 
   if (argc > 1) {
-    std::ifstream input(argv[1]);
+    ifstream input(argv[1]);
     if (!input) {
-      std::cerr << "failed to open file: " << argv[1] << '\n';
+      cerr << "failed to open file: " << argv[1] << '\n';
       return 1;
     }
-    replay_csv(input, book, std::cout);
-    std::cout << book.snapshot() << '\n';
+    replay_csv(input, book, cout);
+    cout << book.snapshot() << '\n';
     return 0;
   }
 
-  std::cout << "Raptor Engine demo\n\n";
+  cout << "Raptor Engine demo\n\n";
 
-  auto print_trades = [](const std::vector<Trade> &trades) {
+  auto print_trades = [](const vector<Trade> &trades) {
     for (const auto &trade : trades) {
-      std::cout << "TRADE taker=" << trade.taker_order_id
-                << " maker=" << trade.maker_order_id
-                << " qty=" << trade.quantity << " price=" << trade.price
-                << '\n';
+      cout << "TRADE taker=" << trade.taker_order_id
+           << " maker=" << trade.maker_order_id << " qty=" << trade.quantity
+           << " price=" << trade.price << '\n';
     }
   };
 
@@ -36,6 +40,6 @@ int main(int argc, char **argv) {
   print_trades(book.add_limit_order(Order{3, Side::Sell, 103, 7, 0}));
   print_trades(book.add_limit_order(Order{4, Side::Sell, 101, 8, 0}));
 
-  std::cout << '\n' << book.snapshot() << '\n';
+  cout << '\n' << book.snapshot() << '\n';
   return 0;
 }

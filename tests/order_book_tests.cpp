@@ -3,6 +3,8 @@
 #include <cassert>
 #include <iostream>
 
+using std::cout;
+
 using namespace raptor;
 
 void test_posts_non_crossing_orders() {
@@ -88,6 +90,6 @@ int main() {
   test_cancel_order();
   test_modify_order_quantity();
 
-  std::cout << "All Raptor Engine tests passed.\n";
+  cout << "All Raptor Engine tests passed.\n";
   return 0;
 }
