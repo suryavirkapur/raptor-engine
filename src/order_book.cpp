@@ -42,28 +42,29 @@ bool OrderBook::cancel_order(OrderId order_id) {
   }
 
   const auto location = location_it->second;
+  bool erased = false;
   if (location.side == Side::Buy) {
     auto level_it = bids_.find(location.price);
-    if (level_it == bids_.end()) {
-      return false;
-    }
-    level_it->second.erase(location.iterator);
-    if (level_it->second.empty()) {
-      bids_.erase(level_it);
+    if (level_it != bids_.end()) {
+      level_it->second.erase(location.iterator);
+      if (level_it->second.empty()) {
+        bids_.erase(level_it);
+      }
+      erased = true;
     }
   } else {
     auto level_it = asks_.find(location.price);
-    if (level_it == asks_.end()) {
-      return false;
-    }
-    level_it->second.erase(location.iterator);
-    if (level_it->second.empty()) {
-      asks_.erase(level_it);
+    if (level_it != asks_.end()) {
+      level_it->second.erase(location.iterator);
+      if (level_it->second.empty()) {
+        asks_.erase(level_it);
+      }
+      erased = true;
     }
   }
 
   order_index_.erase(location_it);
-  return true;
+  return erased;
 }
 
 bool OrderBook::modify_order(OrderId order_id, Quantity new_quantity) {
