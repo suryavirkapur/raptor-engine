@@ -14,12 +14,38 @@ std::vector<Trade> OrderBook::add_limit_order(Order order) {
   if (order.quantity <= 0) {
     throw std::invalid_argument("order quantity must be positive");
   }
-  if (order.price <= 0) {
-    throw std::invalid_argument("order price must be positive");
+  if (order.order_type == OrderType::Limit) {
+    if (order.price <= 0) {
+      throw std::invalid_argument("order price must be positive");
+    }
   }
   if (order_index_.find(order.id) != order_index_.end()) {
     throw std::invalid_argument("duplicate order id: " +
                                 std::to_string(order.id));
+  }
+
+  // Reject market orders on an empty book.
+  if (order.order_type == OrderType::Market) {
+    if (order.side == Side::Buy && asks_.empty()) {
+      throw std::invalid_argument(
+          "market buy order rejected: no resting asks");
+    }
+    if (order.side == Side::Sell && bids_.empty()) {
+      throw std::invalid_argument(
+          "market sell order rejected: no resting bids");
+    }
+  }
+
+  // FOK: verify that the entire order can fill before any matching.
+  if (order.time_in_force == TimeInForce::FOK) {
+    const auto available = total_resting_quantity(
+        order.side,
+        order.order_type == OrderType::Limit
+            ? std::optional<Price>(order.price)
+            : std::nullopt);
+    if (available < order.quantity) {
+      return {}; // Cannot fill completely — cancel entire order.
+    }
   }
 
   if (order.timestamp == 0) {
@@ -28,7 +54,9 @@ std::vector<Trade> OrderBook::add_limit_order(Order order) {
 
   auto trades = order.side == Side::Buy ? match_buy(order) : match_sell(order);
 
-  if (order.quantity > 0) {
+  // Post remaining quantity only for Limit GTC orders.
+  if (order.quantity > 0 && order.order_type == OrderType::Limit &&
+      order.time_in_force == TimeInForce::GTC) {
     post_order(order);
   }
 
@@ -135,13 +163,44 @@ std::string OrderBook::snapshot(std::size_t depth) const {
   return out.str();
 }
 
+Quantity OrderBook::total_resting_quantity(
+    Side side, std::optional<Price> limit) const {
+  Quantity total = 0;
+
+  if (side == Side::Buy) {
+    // For a buy order, we sweep asks (lowest price first).
+    for (const auto &[price, orders] : asks_) {
+      if (limit.has_value() && price > limit.value()) {
+        break;
+      }
+      for (const auto &order : orders) {
+        total += order.quantity;
+      }
+    }
+  } else {
+    // For a sell order, we sweep bids (highest price first).
+    for (const auto &[price, orders] : bids_) {
+      if (limit.has_value() && price < limit.value()) {
+        break;
+      }
+      for (const auto &order : orders) {
+        total += order.quantity;
+      }
+    }
+  }
+
+  return total;
+}
+
 std::vector<Trade> OrderBook::match_buy(Order &incoming) {
   std::vector<Trade> trades;
 
   while (incoming.quantity > 0 && !asks_.empty()) {
     auto best_ask_it = asks_.begin();
     const Price ask_price = best_ask_it->first;
-    if (ask_price > incoming.price) {
+
+    // For limit orders, stop if the ask price exceeds the limit.
+    if (incoming.order_type == OrderType::Limit && ask_price > incoming.price) {
       break;
     }
 
@@ -150,7 +209,8 @@ std::vector<Trade> OrderBook::match_buy(Order &incoming) {
     const Quantity traded_quantity =
         std::min(incoming.quantity, maker.quantity);
 
-    trades.push_back(Trade{incoming.id, maker.id, ask_price, traded_quantity});
+    trades.push_back(
+        Trade{incoming.id, maker.id, ask_price, traded_quantity});
 
     incoming.quantity -= traded_quantity;
     maker.quantity -= traded_quantity;
@@ -174,7 +234,9 @@ std::vector<Trade> OrderBook::match_sell(Order &incoming) {
   while (incoming.quantity > 0 && !bids_.empty()) {
     auto best_bid_it = bids_.begin();
     const Price bid_price = best_bid_it->first;
-    if (bid_price < incoming.price) {
+
+    // For limit orders, stop if the bid price falls below the limit.
+    if (incoming.order_type == OrderType::Limit && bid_price < incoming.price) {
       break;
     }
 
@@ -183,7 +245,8 @@ std::vector<Trade> OrderBook::match_sell(Order &incoming) {
     const Quantity traded_quantity =
         std::min(incoming.quantity, maker.quantity);
 
-    trades.push_back(Trade{incoming.id, maker.id, bid_price, traded_quantity});
+    trades.push_back(
+        Trade{incoming.id, maker.id, bid_price, traded_quantity});
 
     incoming.quantity -= traded_quantity;
     maker.quantity -= traded_quantity;
@@ -206,12 +269,14 @@ void OrderBook::post_order(Order order) {
     auto &level = bids_[order.price];
     level.push_back(order);
     auto iterator = std::prev(level.end());
-    order_index_[order.id] = OrderLocation{order.side, order.price, iterator};
+    order_index_[order.id] =
+        OrderLocation{order.side, order.price, iterator};
   } else {
     auto &level = asks_[order.price];
     level.push_back(order);
     auto iterator = std::prev(level.end());
-    order_index_[order.id] = OrderLocation{order.side, order.price, iterator};
+    order_index_[order.id] =
+        OrderLocation{order.side, order.price, iterator};
   }
 }
 

@@ -21,8 +21,16 @@ public:
   // known.
   void reserve(std::size_t n);
 
-  // Adds a limit order. If it crosses the book, it executes immediately against
-  // resting liquidity. Any remaining quantity is posted to the book.
+  // Submits an order. Supports Limit and Market order types with GTC (default),
+  // IOC (immediate-or-cancel), and FOK (fill-or-kill) time-in-force.
+  //
+  // - Limit orders: match against resting orders at or better than the limit
+  //   price; any remaining quantity is posted (GTC only).
+  // - Market orders: match against the best available prices until filled or
+  //   the book is exhausted; rejected if the opposing book side is empty.
+  // - IOC: unfilled remainder is discarded after matching.
+  // - FOK: if the entire order cannot fill in a single sweep, no trades
+  //   execute and the order is cancelled.
   [[nodiscard]] std::vector<Trade> add_limit_order(Order order);
 
   // Cancels an active resting order in O(1) average time via order id lookup.
@@ -54,6 +62,8 @@ private:
   std::unordered_map<OrderId, OrderLocation> order_index_;
   Timestamp sequence_{0};
 
+  [[nodiscard]] Quantity total_resting_quantity(Side side,
+                                                 std::optional<Price> limit) const;
   [[nodiscard]] std::vector<Trade> match_buy(Order &incoming);
   [[nodiscard]] std::vector<Trade> match_sell(Order &incoming);
   void post_order(Order order);

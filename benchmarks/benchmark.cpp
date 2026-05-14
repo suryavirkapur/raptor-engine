@@ -17,7 +17,7 @@ int main() {
   for (std::size_t i = 1; i <= add_count; ++i) {
     const auto price = static_cast<Price>(10'000 - static_cast<int>(i % 100));
     (void)book.add_limit_order(
-        Order{static_cast<OrderId>(i), Side::Buy, price, 1, 0});
+        Order{static_cast<OrderId>(i), Side::Buy, OrderType::Limit, price, 1, 0, TimeInForce::GTC});
   }
   const auto add_end = std::chrono::high_resolution_clock::now();
 
@@ -31,7 +31,7 @@ int main() {
   std::size_t trades_seen = 0;
   for (std::size_t i = 0; i < cross_count; ++i) {
     auto trades = book.add_limit_order(
-        Order{static_cast<OrderId>(add_count + i + 1), Side::Sell, 1, 1, 0});
+        Order{static_cast<OrderId>(add_count + i + 1), Side::Sell, OrderType::Limit, 1, 1, 0, TimeInForce::GTC});
     trades_seen += trades.size();
   }
   const auto cross_end = std::chrono::high_resolution_clock::now();

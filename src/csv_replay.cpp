@@ -47,17 +47,61 @@ void replay_csv(std::istream &input, OrderBook &book, std::ostream &output) {
 
     try {
       if (command == "ADD") {
-        if (parts.size() != 5) {
-          throw std::invalid_argument("ADD expects 5 fields");
+        if (parts.size() < 5) {
+          throw std::invalid_argument("ADD expects at least 5 fields");
         }
-        Order order{static_cast<OrderId>(std::stoull(parts[1])),
-                    parse_side(parts[2]),
-                    static_cast<Price>(std::stoll(parts[3])),
-                    static_cast<Quantity>(std::stoll(parts[4])), 0};
+
+        const auto id = static_cast<OrderId>(std::stoull(parts[1]));
+        const auto side = parse_side(parts[2]);
+
+        // Detect market orders: price field is the literal "MARKET" or "MKT".
+        OrderType order_type = OrderType::Limit;
+        Price price = 0;
+        Quantity quantity = 0;
+        std::size_t next_field = 0;
+
+        if (parts[3] == "MARKET" || parts[3] == "MKT" ||
+            parts[3] == "market" || parts[3] == "m") {
+          order_type = OrderType::Market;
+          quantity = static_cast<Quantity>(std::stoll(parts[4]));
+          next_field = 5;
+        } else {
+          order_type = OrderType::Limit;
+          price = static_cast<Price>(std::stoll(parts[3]));
+          quantity = static_cast<Quantity>(std::stoll(parts[4]));
+          next_field = 5;
+        }
+
+        // Optional 6th field: explicit order type (LIMIT/MARKET).
+        // Overrides the price-based detection when present.
+        if (parts.size() > next_field) {
+          const auto &field = parts[next_field];
+          if (field == "LIMIT" || field == "MARKET" || field == "limit" ||
+              field == "market" || field == "L" || field == "M" ||
+              field == "MKT" || field == "mkt") {
+            order_type = parse_order_type(field);
+            ++next_field;
+          }
+        }
+
+        // Optional TIF field (GTC/IOC/FOK).
+        TimeInForce tif = TimeInForce::GTC;
+        if (parts.size() > next_field) {
+          tif = parse_time_in_force(parts[next_field]);
+        }
+
+        Order order{id, side, order_type, price, quantity, 0, tif};
 
         auto trades = book.add_limit_order(order);
         output << "ADD " << order.id << ' ' << order.side << ' '
-               << order.quantity << " @ " << order.price << '\n';
+               << order.quantity << " @ ";
+        if (order.order_type == OrderType::Market) {
+          output << "MARKET";
+        } else {
+          output << order.price;
+        }
+        output << ' ' << order.time_in_force << '\n';
+
         for (const auto &trade : trades) {
           output << "TRADE taker=" << trade.taker_order_id
                  << " maker=" << trade.maker_order_id
@@ -76,9 +120,9 @@ void replay_csv(std::istream &input, OrderBook &book, std::ostream &output) {
           throw std::invalid_argument("MODIFY expects 3 fields");
         }
         const auto id = static_cast<OrderId>(std::stoull(parts[1]));
-        const auto quantity = static_cast<Quantity>(std::stoll(parts[2]));
-        output << "MODIFY " << id << ' ' << quantity << ' '
-               << (book.modify_order(id, quantity) ? "OK" : "MISS") << '\n';
+        const auto qty = static_cast<Quantity>(std::stoll(parts[2]));
+        output << "MODIFY " << id << ' ' << qty << ' '
+               << (book.modify_order(id, qty) ? "OK" : "MISS") << '\n';
       } else if (command == "SNAPSHOT") {
         output << book.snapshot();
       } else {
