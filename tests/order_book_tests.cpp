@@ -67,6 +67,35 @@ void test_cancel_order() {
   assert(!book.best_bid().has_value());
 }
 
+void test_multi_level_cross() {
+  OrderBook book;
+
+  // Post two sell orders at different price levels.
+  (void)book.add_limit_order(Order{1, Side::Sell, 100, 5, 0});
+  (void)book.add_limit_order(Order{2, Side::Sell, 101, 5, 0});
+
+  assert(book.order_count() == 2);
+  assert(book.best_ask().has_value());
+  assert(book.best_ask().value() == 100);
+
+  // Buy at 102 crosses both resting sell levels.
+  auto trades = book.add_limit_order(Order{3, Side::Buy, 102, 10, 0});
+
+  assert(trades.size() == 2);
+  assert(trades[0].taker_order_id == 3);
+  assert(trades[0].maker_order_id == 1);
+  assert(trades[0].price == 100);
+  assert(trades[0].quantity == 5);
+  assert(trades[1].taker_order_id == 3);
+  assert(trades[1].maker_order_id == 2);
+  assert(trades[1].price == 101);
+  assert(trades[1].quantity == 5);
+
+  // Both asks fully filled, book should be empty.
+  assert(book.order_count() == 0);
+  assert(!book.best_ask().has_value());
+}
+
 void test_modify_order_quantity() {
   OrderBook book;
   (void)book.add_limit_order(Order{1, Side::Buy, 100, 10, 0});
@@ -86,6 +115,7 @@ int main() {
   test_partial_fill_posts_remainder();
   test_fifo_priority_at_same_price();
   test_cancel_order();
+  test_multi_level_cross();
   test_modify_order_quantity();
 
   std::cout << "All Raptor Engine tests passed.\n";
