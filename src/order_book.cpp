@@ -201,6 +201,13 @@ std::vector<Trade> OrderBook::match_sell(Order &incoming) {
   return trades;
 }
 
+void OrderBook::clear() {
+  bids_.clear();
+  asks_.clear();
+  order_index_.clear();
+  sequence_ = 0;
+}
+
 void OrderBook::post_order(Order order) {
   if (order.side == Side::Buy) {
     auto &level = bids_[order.price];
