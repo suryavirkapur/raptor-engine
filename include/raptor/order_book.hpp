@@ -38,6 +38,9 @@ public:
   [[nodiscard]] bool contains(OrderId order_id) const;
   [[nodiscard]] std::string snapshot(std::size_t depth = 5) const;
 
+  // Resets bids, asks, index, and sequence.
+  void clear();
+
 private:
   using OrderList = std::list<Order>;
   using BidBook = std::map<Price, OrderList, std::greater<Price>>;
