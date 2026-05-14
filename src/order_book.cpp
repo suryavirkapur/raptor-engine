@@ -41,7 +41,7 @@ bool OrderBook::cancel_order(OrderId order_id) {
     return false;
   }
 
-  const auto location = location_it->second;
+  const auto &location = location_it->second;
   if (location.side == Side::Buy) {
     auto level_it = bids_.find(location.price);
     if (level_it == bids_.end()) {
