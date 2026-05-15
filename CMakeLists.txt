@@ -17,7 +17,7 @@ add_library(raptor_engine
 target_include_directories(raptor_engine PUBLIC include)
 
 target_compile_options(raptor_engine PRIVATE
-    $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic -Wconversion>
+    $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic -Wconversion -Wshadow>
     $<$<CXX_COMPILER_ID:MSVC>:/W4>
 )
 
