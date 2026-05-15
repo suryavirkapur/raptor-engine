@@ -94,6 +94,15 @@ std::optional<Price> OrderBook::best_ask() const {
   return asks_.begin()->first;
 }
 
+std::optional<Price> OrderBook::mid_price() const {
+  auto bid = best_bid();
+  auto ask = best_ask();
+  if (bid.has_value() && ask.has_value()) {
+    return (bid.value() + ask.value()) / 2;
+  }
+  return std::nullopt;
+}
+
 std::size_t OrderBook::order_count() const { return order_index_.size(); }
 
 bool OrderBook::contains(OrderId order_id) const {

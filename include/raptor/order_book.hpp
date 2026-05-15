@@ -34,6 +34,7 @@ public:
 
   [[nodiscard]] std::optional<Price> best_bid() const;
   [[nodiscard]] std::optional<Price> best_ask() const;
+  [[nodiscard]] std::optional<Price> mid_price() const;
   [[nodiscard]] std::size_t order_count() const;
   [[nodiscard]] bool contains(OrderId order_id) const;
   [[nodiscard]] std::string snapshot(std::size_t depth = 5) const;
